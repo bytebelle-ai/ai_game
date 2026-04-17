@@ -14,7 +14,6 @@ function App() {
   const [gameStatus, setGameStatus] = useState('loading'); // loading, playing, won, lost
   const [loseMessage, setLoseMessage] = useState('');
   const [explosions, setExplosions] = useState([]);
-  const [aiAssist, setAiAssist] = useState(false);
   const [turn, setTurn] = useState('player'); // player, ai
 
   const initializeGame = useCallback(() => {
@@ -190,8 +189,6 @@ function App() {
         moves={stats.moves} 
         treasures={stats.treasures} 
         shields={stats.shields} 
-        aiAssist={aiAssist} 
-        setAiAssist={setAiAssist} 
       />
 
       <GameBoard 
