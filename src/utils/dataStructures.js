@@ -20,3 +20,4 @@ export const DIRECTIONS = [
 ];
 
 export const REQUIRED_TREASURES = 2;
+export const MAX_MOVES = 50;

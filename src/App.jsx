@@ -4,13 +4,15 @@ import Stats from './components/Stats';
 import Controls from './components/Controls';
 import { generateInitialBoard, getValidMoves, processTurnEndBoard } from './utils/GameLogic';
 import { getBestMove } from './utils/AI';
-import { ENTITIES, REQUIRED_TREASURES } from './utils/dataStructures';
+import { ENTITIES, REQUIRED_TREASURES, MAX_MOVES } from './utils/dataStructures';
 
 function App() {
   const [board, setBoard] = useState([]);
   const [playerPos, setPlayerPos] = useState({ r: 0, c: 0 });
   const [aiPos, setAiPos] = useState({ r: 5, c: 5 });
   const [stats, setStats] = useState({ moves: 0, treasures: 0, shields: 0 });
+  const [elapsedTime, setElapsedTime] = useState(0);
+  const [turnTimeLeft, setTurnTimeLeft] = useState(15);
   const [gameStatus, setGameStatus] = useState('loading'); // loading, playing, won, lost
   const [loseMessage, setLoseMessage] = useState('');
   const [explosions, setExplosions] = useState([]);
@@ -22,6 +24,8 @@ function App() {
     setPlayerPos(pPos);
     setAiPos(aPos);
     setStats({ moves: 0, treasures: 0, shields: 0 });
+    setElapsedTime(0);
+    setTurnTimeLeft(15);
     setGameStatus('playing');
     setLoseMessage('');
     setExplosions([]);
@@ -31,6 +35,28 @@ function App() {
   useEffect(() => {
     initializeGame();
   }, [initializeGame]);
+
+  useEffect(() => {
+    if (gameStatus !== 'playing') return;
+    const timer = setInterval(() => setElapsedTime(prev => prev + 1), 1000);
+    return () => clearInterval(timer);
+  }, [gameStatus]);
+
+  useEffect(() => {
+    if (gameStatus !== 'playing' || turn !== 'player') return;
+    const timer = setInterval(() => {
+      setTurnTimeLeft(prev => {
+        if (prev <= 1) {
+          setGameStatus('lost');
+          setLoseMessage('Turn timed out. Mission failed.');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [gameStatus, turn]);
 
   const checkCollisionsPlayer = (newPPos, currentBoard, currentStats, currentAiPos) => {
     const cell = currentBoard[newPPos.r][newPPos.c];
@@ -83,6 +109,11 @@ function App() {
 
   const handlePlayerMove = useCallback((dir) => {
     if (gameStatus !== 'playing' || turn !== 'player') return;
+    if (stats.moves >= MAX_MOVES) {
+      setGameStatus('lost');
+      setLoseMessage(`Move limit of ${MAX_MOVES} reached.`);
+      return;
+    }
 
     const newPPos = { r: playerPos.r + dir.r, c: playerPos.c + dir.c };
     
@@ -92,16 +123,22 @@ function App() {
     if (!isValid) return;
 
     const { newBrd, newStats, newStatus, msg } = checkCollisionsPlayer(newPPos, board, stats, aiPos);
+    const nextMoveCount = stats.moves + 1;
+    const updatedStats = { ...newStats, moves: nextMoveCount };
 
     setBoard(newBrd);
     setPlayerPos(newPPos);
-    setStats(prev => ({ ...newStats, moves: prev.moves + 1 }));
+    setStats(updatedStats);
     
     if (newStatus !== 'playing') {
       setGameStatus(newStatus);
       setLoseMessage(msg);
+    } else if (nextMoveCount >= MAX_MOVES) {
+      setGameStatus('lost');
+      setLoseMessage(`Move limit of ${MAX_MOVES} reached.`);
     } else {
       setTurn('ai');
+      setTurnTimeLeft(15);
     }
   }, [board, playerPos, aiPos, stats, gameStatus, turn]);
 
@@ -153,6 +190,7 @@ function App() {
       }
 
       setTurn('player');
+      setTurnTimeLeft(15);
     }, 200); // Small delay to let player animation finish and feel more natural
   }, [board, aiPos, playerPos, stats, gameStatus]);
 
@@ -189,6 +227,9 @@ function App() {
         moves={stats.moves} 
         treasures={stats.treasures} 
         shields={stats.shields} 
+        timeElapsed={elapsedTime}
+        turnTimeLeft={turnTimeLeft}
+        maxMoves={MAX_MOVES}
       />
 
       <GameBoard 
